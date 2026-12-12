@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Meal_cage — Kolkata, Chinese and North Indian food for your celebrations. See the menu and book on WhatsApp.">
 <meta name="theme-color" content="#7f8964">
+<script type="module" src="./firebase.js"></script>
 <title>Meal_cage — Menu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -108,6 +109,19 @@ body.has-tray footer{padding-bottom:110px}
 .up{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px dashed var(--acc);border-radius:10px;color:var(--acc);font-weight:600;font-size:14px;cursor:pointer;position:relative}
 .up input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .up:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+
+/* admin */
+.login{max-width:420px;margin:0 auto;padding:12vh max(6vw,20px) 40px}
+.login h1{font:400 40px/1.1 "DM Serif Display",Georgia,serif;margin:0 0 8px}
+.login form{display:grid;gap:4px;margin-top:18px}
+.login input{font:inherit;font-size:16px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.login button.pri{margin-top:10px;min-height:50px}
+.lmsg{min-height:1.4em;margin:6px 0 0;font-size:14px;color:var(--ink)}
+.lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0;min-height:44px;font-weight:500;cursor:pointer}
+.back{display:inline-block;margin-top:24px;color:var(--ink)}
+.who{font-size:14px;opacity:.95;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.who .lnk{color:#fff;min-height:32px}
+.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}
 /* intro */
 .intro{min-height:100svh;background:var(--brand);color:#fff;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:40px max(6vw,20px)}
 .intro svg{width:min(220px,55vw);height:auto;margin:0 auto 18px;display:block}
@@ -136,7 +150,8 @@ let M = JSON.parse(raw);
 const root = document.getElementById('root');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slug = (s, i) => 'c' + i + '-' + String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const routeOf = () => /^#(menu|c\d+-)/.test(location.hash) ? 'menu' : 'intro';
+const ADMIN = document.body.dataset.admin === '1';
+const routeOf = () => ADMIN ? 'admin' : /^#(menu|c\d+-)/.test(location.hash) ? 'menu' : 'intro';
 let route = routeOf();
 const tel = () => String(M.phone || '').replace(/[^\d+]/g, '');
 const callTxt = () => M.callName ? 'Call ' + M.callName + ' to book' : 'Call to book';
@@ -160,10 +175,32 @@ function intro() {
 }
 let dirty = false;
 let art = null;
-Promise.resolve(window.claude?.use?.('artifact')).then(a => { art = a || null; }).catch(() => {});
 let assets = null;
-Promise.resolve(window.claude?.use?.('assets')).then(a => { assets = a || null; }).catch(() => {});
-const safeImg = u => (typeof u === 'string' && (u.startsWith('/_blob/') || /^data:image\/(jpeg|png|webp);base64,/.test(u))) ? u : '';
+const imgCache = {};
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const okData = u => /^data:image\/(jpeg|png|webp);base64,/.test(u);
+const safeImg = u => {
+  if (typeof u !== 'string') return '';
+  if (u.startsWith('fs:')) return okData(imgCache[u.slice(3)] || '') ? imgCache[u.slice(3)] : BLANK;
+  return okData(u) ? u : '';
+};
+let fb = null, fbState = 'loading', fbUser = null, loginMsg = '';
+const fsIds = menu => menu.cats.flatMap(c => c.items).map(i => i.img).filter(u => typeof u === 'string' && u.startsWith('fs:')).map(u => u.slice(3));
+async function preload(menu) {
+  await Promise.all(fsIds(menu).filter(id => !imgCache[id]).map(id => fb.getImg(id).then(d => { if (d) imgCache[id] = d; }).catch(() => {})));
+}
+function withFB(cb) { if (window.MC_FB) cb(window.MC_FB); else addEventListener('mcfb', () => cb(window.MC_FB), { once: true }); }
+withFB(async api => {
+  fb = api;
+  if (!api.configured) { fbState = 'off'; if (ADMIN) render(); return; }
+  try {
+    const remote = await api.loadMenu();
+    if (remote && remote.cats) { await preload(remote); if (!dirty) M = remote; }
+    fbState = 'ready';
+  } catch (e) { fbState = 'error'; }
+  if (ADMIN) api.onUser(u => { fbUser = u; render(); });
+  else render();
+});
 
 const OK = 'mealcage-order';
 let order = {}; try { order = JSON.parse(localStorage.getItem(OK) || '{}') || {}; } catch (e) {}
@@ -290,9 +327,10 @@ function field(path, val, ph, kind) {
 
 function editor() {
   root.innerHTML = `<div class="ed">
-  <header><div class="wrap"><h1>Edit menu</h1><p>Changes go live for everyone when you press Save.</p></div></header>
+  <header><div class="wrap"><h1>Menu admin</h1><p>Changes go live on the website when you press Save menu.</p>
+    <p class="who">Signed in as ${esc(fbUser && fbUser.email)} · <button class="lnk" data-a="logout">Sign out</button></p></div></header>
   <main class="wrap">
-    <span class="lbl">Café name</span>${field('name', M.name, 'Name')}
+    <span class="lbl">Business name</span>${field('name', M.name, 'Name')}
     <span class="lbl">Tagline</span>${field('tagline', M.tagline, 'Short line under the name')}
     <div class="row" style="margin-top:4px"><div style="width:90px"><span class="lbl">Currency</span>${field('currency', M.currency, '₹')}</div>
       <div style="flex:1"><span class="lbl">Footer note</span>${field('note', M.note, 'e.g. Prices include GST')}</div></div>
@@ -322,7 +360,7 @@ function editor() {
     <button data-a="cadd" style="margin-bottom:24px">+ Add section</button>
   </main>
   <div class="bar"><div class="wrap"><span class="msg" id="msg">${dirty ? 'Unsaved changes' : 'No changes yet'}</span>
-    <button data-a="exit">Preview</button><button class="pri" data-a="save">Save menu</button></div></div></div>`;
+    <a class="btnlink" href="./" target="_blank" rel="noopener">View website</a><button class="pri" data-a="save">Save menu</button></div></div></div>`;
 }
 
 async function shrink(file, max, q) {
@@ -337,20 +375,49 @@ root.addEventListener('change', async e => {
   const [ci, ii] = inp.dataset.img.split('.').map(Number), it = M.cats[ci].items[ii];
   const m = document.getElementById('msg'); if (m) m.textContent = 'Adding photo…';
   try {
-    let url = '';
-    if (assets) {
-      const cv = await shrink(inp.files[0], 900, .82);
-      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .82));
-      url = (await assets.upload(blob)).url;
-    } else {
-      url = (await shrink(inp.files[0], 480, .7)).toDataURL('image/jpeg', .7);
-    }
-    it.img = url; dirty = true; M.sample = false; render();
+    const data = (await shrink(inp.files[0], 640, .78)).toDataURL('image/jpeg', .78);
+    const id = await fb.putImg(data);
+    imgCache[id] = data;
+    it.img = 'fs:' + id; dirty = true; M.sample = false; render();
     const m2 = document.getElementById('msg'); if (m2) m2.textContent = 'Photo added · press Save menu to publish';
-  } catch (err) { if (m) m.textContent = 'Could not add that photo. Try a JPG or PNG.'; }
+  } catch (err) { const m3 = document.getElementById('msg'); if (m3) m3.textContent = /permission/i.test(String(err && (err.code || err.message))) ? 'This account is not allowed to change the menu.' : 'Could not add that photo. Try a JPG or PNG, and check your connection.'; }
 });
 
-function render() { route === 'edit' ? editor() : route === 'menu' ? view() : intro(); }
+function adminGate() {
+  document.title = 'Meal_cage admin';
+  if (fbState === 'loading') { root.innerHTML = `<div class="login"><p>Loading…</p></div>`; return; }
+  if (fbState === 'off') { root.innerHTML = `<div class="login"><h1>Menu admin</h1><p>Firebase isn't connected yet. Add the project settings to <b>firebase-config.js</b>.</p></div>`; return; }
+  if (fbState === 'error') { root.innerHTML = `<div class="login"><h1>Menu admin</h1><p>Couldn't reach the menu database. Check your connection and reload.</p></div>`; return; }
+  if (!fbUser) {
+    root.innerHTML = `<div class="login"><h1>${esc(M.name || 'Menu')} admin</h1><p>Sign in to update dishes, prices and photos.</p>
+    <form id="lf" novalidate>
+      <label class="lbl" for="le">Email</label><input id="le" type="email" autocomplete="username" required>
+      <label class="lbl" for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+      <p class="lmsg" id="lmsg" role="status">${esc(loginMsg)}</p>
+      <button class="pri" type="submit">Sign in</button>
+      <button type="button" class="lnk" data-a="reset">Forgot password?</button>
+    </form><a class="back" href="./">← Back to the website</a></div>`;
+    return;
+  }
+  editor();
+}
+function render() { route === 'admin' ? adminGate() : route === 'menu' ? view() : intro(); }
+
+root.addEventListener('submit', async e => {
+  if (e.target.id !== 'lf') return;
+  e.preventDefault();
+  const em = document.getElementById('le').value.trim(), pw = document.getElementById('lp').value;
+  const msg = document.getElementById('lmsg');
+  if (!em || !pw) { msg.textContent = 'Enter your email and password.'; return; }
+  msg.textContent = 'Signing in…';
+  try { await fb.signIn(em, pw); loginMsg = ''; }
+  catch (err) {
+    const c = String(err && err.code || '');
+    msg.textContent = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'That email and password don’t match. Try again or reset your password.'
+      : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes, or reset your password.'
+      : 'Couldn’t sign in. Check your connection and try again.';
+  }
+});
 
 function setPath(path, v) {
   const k = path.split('.'); let o = M;
@@ -365,28 +432,20 @@ root.addEventListener('input', e => {
   const m = document.getElementById('msg'); if (m) m.textContent = 'Unsaved changes';
 });
 
-function buildDoc() {
-  const json = JSON.stringify(M).replace(/</g, '\\u003c');
-  const head = document.head.cloneNode(true);
-  head.querySelector('title').textContent = M.name ? M.name + ' menu' : 'Our Menu';
-  return '<!DOCTYPE html>\n<html lang="en">\n<head>' + head.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '') + '</head>\n<body>\n<div id="root"></div>\n'
-    + '<script type="application/json" id="menu-data">\n' + json + '\n<\/script>\n'
-    + '<script id="app">' + document.getElementById('app').textContent + '<\/script>\n</body>\n</html>\n';
-}
-
 async function save() {
   const m = document.getElementById('msg');
-  if (!art) { m.textContent = 'Saving only works when you open this page on claude.ai, signed in as the owner.'; return; }
   m.textContent = 'Saving…';
   try {
-    location.hash = '';
-    await art.publish(buildDoc());
+    for (const it of M.cats.flatMap(c => c.items)) {
+      if (typeof it.img === 'string' && it.img.startsWith('data:')) {
+        const id = await fb.putImg(it.img); imgCache[id] = it.img; it.img = 'fs:' + id;
+      }
+    }
+    await fb.saveMenu(M);
     dirty = false;
+    m.textContent = 'Saved · live on the website now';
   } catch (err) {
-    location.hash = 'edit';
-    const c = String(err?.code || err?.message || err);
-    m.textContent = /not_writer|not_granted/.test(c) ? 'Only the owner can save changes to this menu.'
-      : /conflict/.test(c) ? 'Someone else saved first — the page will reload with their version.'
+    m.textContent = /permission/i.test(String(err && (err.code || err.message))) ? 'This account is not allowed to change the menu.'
       : 'Could not save. Check your connection and try again.';
   }
 }
@@ -395,7 +454,10 @@ root.addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const a = b.dataset.a, ci = +b.dataset.c, ii = +b.dataset.i, C = M.cats;
   if (a === 'save') return void save();
-  if (a === 'exit') { location.hash = 'menu'; return; }
+  if (a === 'logout') { if (dirty && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Unsaved changes · tap again to sign out'; return; } fb.signOut(); dirty = false; return; }
+  if (a === 'reset') { const em = (document.getElementById('le') || {}).value || ''; const msg = document.getElementById('lmsg');
+    if (!em.trim()) { msg.textContent = 'Type your email above first, then tap Forgot password.'; return; }
+    fb.resetPassword(em.trim()).then(() => { msg.textContent = 'Password reset email sent. Check your inbox.'; }, () => { msg.textContent = 'Couldn’t send the reset email. Check the address.'; }); return; }
   if (a === 'imgdel') delete C[ci].items[ii].img;
   if (a === 'iadd') C[ci].items.push({ n: '', d: '', p: '', veg: true, on: true });
   if (a === 'idel') C[ci].items.splice(ii, 1);
@@ -410,6 +472,8 @@ addEventListener('hashchange', () => {
   const r = routeOf();
   if (r !== route) { route = r; render(); scrollTo(0, 0); }
 });
+
+addEventListener('beforeunload', e => { if (ADMIN && dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 render();
 }
