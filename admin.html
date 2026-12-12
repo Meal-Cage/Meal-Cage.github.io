@@ -119,6 +119,14 @@ main{padding-top:16px;padding-bottom:140px}
 .pr .in{min-height:40px;font-weight:600;text-align:right;padding-right:10px}
 .addrow{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 .addrow .btn{flex:1;border-style:dashed;color:var(--acc)}
+.rohint{margin:0;padding:8px 16px;font-size:13px;color:var(--mute);background:var(--tint);border-bottom:1px solid var(--line)}
+.row.ro{grid-template-areas:"th nm ct" "th mt ct";cursor:default}
+.row.ro .mtb{min-height:0}
+.pos{flex:none;min-width:24px;height:24px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:12px;font-weight:700;display:grid;place-items:center}
+.mv{width:44px;height:44px;min-height:44px;border-radius:12px}
+.mv[aria-disabled=true]{opacity:.35;pointer-events:none}
+.row.flash{background:#f3f6ea}
+@media (prefers-reduced-motion:no-preference){.row.flash{animation:fl .8s ease-out}@keyframes fl{from{background:#dfe8c6}}}
 .empty{text-align:center;padding:40px 16px;color:var(--mute)}
 
 /* switch */
@@ -201,6 +209,9 @@ const ICON = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   g: '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.5C3 17 2.2 20.4 2.2 24s.8 7 2.3 10l7.3-5.7z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>',
@@ -217,7 +228,7 @@ const BADGES = ['New', "Chef's pick", 'Bestseller', 'Spicy'];
 let M = JSON.parse(document.getElementById('menu-data').textContent);
 let saved = JSON.stringify(M), seeded = true;
 let fb = null, state = 'loading', user = null, authErr = '';
-let tab = 'menu', q = '', closed = new Set(), popOpen = false, saving = false;
+let tab = 'menu', q = '', closed = new Set(), popOpen = false, saving = false, reorder = null, moved = null;
 let sheet = null; // {type:'dish'|'sec', ci, ii, draft, isNew, err, busy}
 
 const dirty = () => !seeded || JSON.stringify(M) !== saved;
@@ -288,9 +299,12 @@ function menuView(n, off, noPhoto) {
     return `<section class="sec${isClosed ? ' closed' : ''}">
       <div class="sech"><button class="btn ghost icon" data-a="fold" data-c="${ci}" aria-expanded="${!isClosed}" aria-label="${isClosed ? 'Show' : 'Hide'} ${esc(c.title)}">${ICON.chev}</button>
         <h2>${esc(c.title)}<small>${c.items.length}</small></h2>
-        <button class="btn ghost icon" data-a="secedit" data-c="${ci}" aria-label="Section settings for ${esc(c.title)}">${ICON.dots}</button></div>
-      <div class="rows">${rows.map(({ it, ii }) => rowView(it, ci, ii)).join('')}</div>
-      <div class="addrow"><button class="btn" data-a="dishnew" data-c="${ci}">${ICON.plus}Add dish</button></div>
+        ${reorder === ci ? `<button class="btn pri" data-a="reorder" data-c="${ci}">Done</button>`
+          : `${c.items.length > 1 && !ql ? `<button class="btn ghost icon" data-a="reorder" data-c="${ci}" aria-label="Reorder dishes in ${esc(c.title)}" title="Reorder dishes">${ICON.sort}</button>` : ''}
+        <button class="btn ghost icon" data-a="secedit" data-c="${ci}" aria-label="Section settings for ${esc(c.title)}">${ICON.dots}</button>`}</div>
+      ${reorder === ci ? '<p class="rohint">Use the arrows to change the order customers see.</p>' : ''}
+      <div class="rows">${rows.map(({ it, ii }) => rowView(it, ci, ii, c.items.length)).join('')}</div>
+      <div class="addrow"${reorder === ci ? ' hidden' : ''}><button class="btn" data-a="dishnew" data-c="${ci}">${ICON.plus}Add dish</button></div>
     </section>`;
   }).join('');
   return `
@@ -300,8 +314,14 @@ function menuView(n, off, noPhoto) {
     ${ql ? '' : `<button class="btn" data-a="secnew" style="width:100%;border-style:dashed">${ICON.plus}Add section</button>`}`;
 }
 
-function rowView(it, ci, ii) {
+function rowView(it, ci, ii, len) {
   const src = imgSrc(it.img);
+  if (reorder === ci) return `<div class="row ro${moved === ci + '.' + ii ? ' flash' : ''}">
+    <span class="thumb">${src ? `<img src="${esc(src)}" alt="">` : ICON.cam}</span>
+    <span class="info nmb"><span class="nm"><span class="pos">${ii + 1}</span><span>${esc(it.n || 'Untitled dish')}</span></span></span>
+    <span class="mtb"></span>
+    <div class="ctl"><button class="btn icon mv" data-mv="${ci}.${ii}.-1" aria-label="Move ${esc(it.n)} up" ${ii ? '' : 'aria-disabled="true"'}>${ICON.up}</button>
+      <button class="btn icon mv" data-mv="${ci}.${ii}.1" aria-label="Move ${esc(it.n)} down" ${ii < len - 1 ? '' : 'aria-disabled="true"'}>${ICON.down}</button></div></div>`;
   return `<div class="row${it.on ? '' : ' off'}">
     <button class="thumb" data-a="dish" data-c="${ci}" data-i="${ii}" aria-label="Edit ${esc(it.n)}">${src ? `<img src="${esc(src)}" alt="">` : ICON.cam}</button>
     <button class="info nmb" data-a="dish" data-c="${ci}" data-i="${ii}"><span class="nm"><i class="dot ${it.veg ? 'v' : 'n'}" aria-label="${it.veg ? 'Veg' : 'Non-veg'}"></i><span>${esc(it.n || 'Untitled dish')}</span></span></button>
@@ -450,23 +470,33 @@ function render() {
 }
 
 document.addEventListener('click', e => {
+  const mv = e.target.closest('[data-mv]');
+  if (mv) {
+    const [ci, ii, dir] = mv.dataset.mv.split('.').map(Number), items = M.cats[ci].items, j = ii + dir;
+    if (j < 0 || j >= items.length) return;
+    [items[ii], items[j]] = [items[j], items[ii]];
+    moved = ci + '.' + j; const y = scrollY; shell(); scrollTo(0, y);
+    const f = document.querySelector(`[data-mv="${ci}.${j}.${dir}"]`) || document.querySelector(`[data-mv="${ci}.${j}.${-dir}"]`); f && f.focus();
+    return;
+  }
   const t = e.target.closest('[data-a],[data-tab],[data-s]');
   if (popOpen && !e.target.closest('.menuwrap')) { popOpen = false; if (!t) { shell(); return; } }
   if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; shell(); scrollTo(0, 0); return; }
+  if (t.dataset.tab) { reorder = null; tab = t.dataset.tab; shell(); scrollTo(0, 0); return; }
   const a = t.dataset.a, s = t.dataset.s, ci = +t.dataset.c, ii = +t.dataset.i;
   if (a === 'google') { authErr = ''; const el = document.getElementById('aerr'); if (el) el.textContent = ''; fb.signInGoogle().catch(authFail); return; }
   if (a === 'reset') { const em = document.getElementById('ae').value.trim(); if (!em) { authErr = 'Type your email first, then tap Forgot password.'; authFail({ code: '' }); document.getElementById('aerr').textContent = authErr; return; }
     fb.resetPassword(em).then(() => toast('Password reset email sent.'), () => toast('Couldn’t send the reset email.', true)); return; }
   if (a === 'pop') { popOpen = !popOpen; shell(); return; }
   if (a === 'logout') { if (dirty() && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Discard changes and sign out'; t.classList.add('sure'); return; } popOpen = false; M = JSON.parse(saved); fb.signOut(); return; }
+  if (a === 'reorder') { reorder = reorder === ci ? null : ci; moved = null; closed.delete(ci); shell(); const h = document.querySelector(`[data-a="reorder"][data-c="${ci}"]`); h && h.focus(); return; }
   if (a === 'fold') { closed.has(ci) ? closed.delete(ci) : closed.add(ci); shell(); return; }
   if (a === 'dish') return openDish(ci, ii, false);
   if (a === 'dishnew') return openDish(ci, null, true);
   if (a === 'secedit') return openSec(ci, false);
   if (a === 'secnew') return openSec(null, true);
   if (a === 'save') return void save();
-  if (a === 'discard') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Tap again to discard'; return; } M = JSON.parse(saved); shell(); toast('Changes discarded.'); return; }
+  if (a === 'discard') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Tap again to discard'; return; } M = JSON.parse(saved); reorder = null; shell(); toast('Changes discarded.'); return; }
   if (!sheet || !s) return;
   const d = sheet.draft;
   if (s === 'cancel') return closeSheet();
