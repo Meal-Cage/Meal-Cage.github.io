@@ -98,7 +98,7 @@ main{padding-top:16px;padding-bottom:140px}
 .sec.closed .rows,.sec.closed .addrow{display:none}
 .sec.closed .sech{border-bottom:0}
 .row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"th nm nm" "th mt ct";column-gap:12px;row-gap:4px;align-items:center;padding:12px 12px 12px 16px;border-bottom:1px solid var(--line)}
-.row .thumb{grid-area:th;align-self:start}.row .nmb{grid-area:nm;min-height:28px}.row .mtb{grid-area:mt;min-height:40px;display:flex;align-items:center;gap:6px;overflow:hidden}.row .ctl{grid-area:ct}
+.row .thumb{grid-area:th;align-self:start}.row .nmb{grid-area:nm;min-height:40px}.row .mtb{grid-area:mt;min-height:40px;display:flex;align-items:center;gap:6px;overflow:hidden}.row .ctl{grid-area:ct}
 .row:last-child{border-bottom:0}
 .row.off .nm,.row.off .thumb img{opacity:.55}
 .open{display:contents;cursor:pointer}
@@ -120,17 +120,26 @@ main{padding-top:16px;padding-bottom:140px}
 .addrow{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 .addrow .btn{flex:1;border-style:dashed;color:var(--acc)}
 .rohint{margin:0;padding:8px 16px;font-size:13px;color:var(--mute);background:var(--tint);border-bottom:1px solid var(--line)}
-.row.ro{grid-template-areas:"th nm ct" "th mt ct";cursor:default}
+.row.ro{grid-template-columns:40px 48px minmax(0,1fr) auto;grid-template-areas:"gr th nm ct" "gr th mt ct";column-gap:8px;padding-left:4px;background:var(--card);position:relative;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.row.ro .thumb{width:48px;height:48px;align-self:center}
+.grip{grid-area:gr;align-self:stretch;display:grid;place-items:center;min-width:36px;color:#9aa38a;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;min-height:48px;border-radius:10px}
+.grip svg{width:20px;height:20px}
+.grip:hover{background:var(--tint);color:var(--acc)}
+.row.dragging{transition:none;z-index:5;box-shadow:0 14px 34px rgba(30,35,23,.22);border-radius:12px;cursor:grabbing}
+.row.dragging .grip{cursor:grabbing;color:var(--acc)}
+body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
+body.dragmode .row.ro:not(.dragging){pointer-events:none}
 .row.ro .mtb{min-height:0}
 .pos{flex:none;min-width:24px;height:24px;border-radius:99px;background:var(--tint);color:var(--acc);font-size:12px;font-weight:700;display:grid;place-items:center}
-.mv{width:44px;height:44px;min-height:44px;border-radius:12px}
+.mv{width:42px;height:42px;min-height:42px;border-radius:12px}
+.row.ro .ctl{gap:6px}
 .mv[aria-disabled=true]{opacity:.35;pointer-events:none}
 .row.flash{background:#f3f6ea}
 @media (prefers-reduced-motion:no-preference){.row.flash{animation:fl .8s ease-out}@keyframes fl{from{background:#dfe8c6}}}
 .empty{text-align:center;padding:40px 16px;color:var(--mute)}
 
 /* switch */
-.sw{position:relative;display:inline-flex;align-items:center;flex:none}
+.sw{position:relative;display:inline-flex;align-items:center;flex:none;padding:8px 2px;margin:-8px -2px}
 .sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
 .sw i{width:46px;height:28px;border-radius:99px;background:#cfd4c5;transition:background .18s;position:relative}
 .sw i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .18s}
@@ -195,6 +204,7 @@ main{padding-top:16px;padding-bottom:140px}
   .scrim{animation:fade .2s}.toast{animation:fade .2s}.skel{animation:sh 1.2s linear infinite}
   @keyframes up{from{transform:translateY(40px);opacity:.4}}@keyframes side{from{transform:translateX(40px);opacity:.4}}
   @keyframes fade{from{opacity:0}}@keyframes sh{to{background-position:-200% 0}}}
+@media(max-width:360px){.row.ro{grid-template-columns:36px 40px minmax(0,1fr) auto;column-gap:8px}.row.ro .thumb{width:40px;height:40px}.mv{width:40px;height:40px;min-height:40px}}
 @media(max-width:420px){.row{grid-template-columns:52px minmax(0,1fr) auto;column-gap:10px;padding-left:12px}.thumb{width:52px;height:52px}.pr{width:84px}}
 </style>
 </head>
@@ -210,6 +220,7 @@ const ICON = {
   chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -302,7 +313,7 @@ function menuView(n, off, noPhoto) {
         ${reorder === ci ? `<button class="btn pri" data-a="reorder" data-c="${ci}">Done</button>`
           : `${c.items.length > 1 && !ql ? `<button class="btn ghost icon" data-a="reorder" data-c="${ci}" aria-label="Reorder dishes in ${esc(c.title)}" title="Reorder dishes">${ICON.sort}</button>` : ''}
         <button class="btn ghost icon" data-a="secedit" data-c="${ci}" aria-label="Section settings for ${esc(c.title)}">${ICON.dots}</button>`}</div>
-      ${reorder === ci ? '<p class="rohint">Use the arrows to change the order customers see.</p>' : ''}
+      ${reorder === ci ? '<p class="rohint">Drag a dish by its handle, or use the arrows. Then tap Done and save.</p>' : ''}
       <div class="rows">${rows.map(({ it, ii }) => rowView(it, ci, ii, c.items.length)).join('')}</div>
       <div class="addrow"${reorder === ci ? ' hidden' : ''}><button class="btn" data-a="dishnew" data-c="${ci}">${ICON.plus}Add dish</button></div>
     </section>`;
@@ -316,7 +327,8 @@ function menuView(n, off, noPhoto) {
 
 function rowView(it, ci, ii, len) {
   const src = imgSrc(it.img);
-  if (reorder === ci) return `<div class="row ro${moved === ci + '.' + ii ? ' flash' : ''}">
+  if (reorder === ci) return `<div class="row ro${moved === ci + '.' + ii ? ' flash' : ''}" data-ri="${ii}">
+    <span class="grip" data-ci="${ci}" aria-hidden="true" title="Drag to move">${ICON.grip}</span>
     <span class="thumb">${src ? `<img src="${esc(src)}" alt="">` : ICON.cam}</span>
     <span class="info nmb"><span class="nm"><span class="pos">${ii + 1}</span><span>${esc(it.n || 'Untitled dish')}</span></span></span>
     <span class="mtb"></span>
@@ -543,6 +555,49 @@ document.addEventListener('dragleave', e => { const z = e.target.closest && e.ta
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#pz'); if (z && sheet) { e.preventDefault(); addPhoto(e.dataTransfer.files[0]); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (sheet) closeSheet(); else if (popOpen) { popOpen = false; shell(); } } });
 addEventListener('beforeunload', e => { if (user && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- drag to reorder (touch + mouse) ---------- */
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.grip'); if (!h || drag) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  const row = h.closest('.row'), list = row.parentElement, rows = [...list.children];
+  const from = rows.indexOf(row);
+  drag = { row, rows, from, to: from, ci: +h.dataset.ci, pid: e.pointerId, y0: e.clientY, s0: scrollY, y: e.clientY,
+           tops: rows.map(r => r.getBoundingClientRect().top + scrollY), hs: rows.map(r => r.offsetHeight), raf: 0 };
+  try { h.setPointerCapture(e.pointerId); } catch (err) {}
+  row.classList.add('dragging'); document.body.classList.add('dragmode');
+  if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
+  const loop = () => { if (!drag) return; const top = 150, bot = innerHeight - (document.querySelector('.savebar') ? 150 : 90);
+    const sp = dist => Math.min(22, 5 + dist / 5);
+    if (drag.y < top) scrollBy(0, -sp(top - drag.y)); else if (drag.y > bot) scrollBy(0, sp(drag.y - bot));
+    place(); drag.raf = requestAnimationFrame(loop); };
+  drag.raf = requestAnimationFrame(loop);
+}, { passive: false });
+function place() {
+  const d = drag, dy = d.y - d.y0 + (scrollY - d.s0), h = d.hs[d.from];
+  d.row.style.transform = `translateY(${dy}px)`;
+  const center = d.tops[d.from] + h / 2 + dy;
+  let to = 0;
+  d.rows.forEach((r, i) => { if (i !== d.from && center > d.tops[i] + d.hs[i] / 2) to++; });
+  d.rows.forEach((r, i) => { if (i === d.from) return;
+    const sh = d.from < to && i > d.from && i <= to ? -h : d.from > to && i >= to && i < d.from ? h : 0;
+    r.style.transform = sh ? `translateY(${sh}px)` : ''; });
+  d.to = to;
+}
+document.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.pid) return; e.preventDefault(); drag.y = e.clientY; place(); }, { passive: false });
+function endDrag(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag; drag = null; cancelAnimationFrame(d.raf);
+  document.body.classList.remove('dragmode');
+  const items = M.cats[d.ci].items;
+  if (!cancel && d.to !== d.from) { items.splice(d.to, 0, items.splice(d.from, 1)[0]); moved = d.ci + '.' + d.to; }
+  const y = scrollY; shell(); scrollTo(0, y);
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
 
 function withFB(cb) { if (window.MC_FB) cb(window.MC_FB); else addEventListener('mcfb', () => cb(window.MC_FB), { once: true }); }
 withFB(async api => {
