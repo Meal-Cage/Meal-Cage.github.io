@@ -30,6 +30,10 @@ if (configured) {
     };
     api.putImg = async dataUrl => (await addDoc(collection(db, 'images'), { data: dataUrl, at: serverTimestamp() })).id;
     api.signIn = (email, password) => authMod.signInWithEmailAndPassword(auth, email, password);
+    api.signInGoogle = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).catch(err => {
+      if (err && /popup-blocked|operation-not-supported/.test(err.code || '')) return authMod.signInWithRedirect(auth, new authMod.GoogleAuthProvider());
+      throw err;
+    });
     api.signOut = () => authMod.signOut(auth);
     api.resetPassword = email => authMod.sendPasswordResetEmail(auth, email);
     api.onUser = cb => authMod.onAuthStateChanged(auth, cb);
