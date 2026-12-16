@@ -535,7 +535,27 @@ function render() {
   if (state === 'loading') { app.innerHTML = `<div class="wrap" style="padding-top:90px">${'<div class="skel"></div>'.repeat(5)}</div>`; return; }
   if (state === 'off') { app.innerHTML = `<div class="center"><div><div class="brand" style="color:var(--ink)">Menu admin</div><p>Firebase isn’t connected yet.</p></div></div>`; return; }
   if (state === 'error') { app.innerHTML = `<div class="center"><div><div class="brand" style="color:var(--ink)">Menu admin</div><p>Couldn’t reach the menu database. Check your connection and reload.</p></div></div>`; return; }
-  user ? shell() : authView();
+  if (!user) return authView();
+  fb.isAdmin && !fb.isAdmin(user) ? notOwnerView() : shell();
+}
+
+/* Signed in, but not with the menu owner's verified account. */
+function notOwnerView() {
+  document.title = 'Sign in · Meal_cage admin';
+  const listed = fb.isAdmin({ ...user, emailVerified: true });
+  const msg = listed
+    ? `Check your inbox for a verification email for <b>${esc(user.email)}</b> and tap the link in it, then come back here.`
+    : `You're signed in as <b>${esc(user.email || 'an account without an email')}</b>. Only the menu owner's account can change the menu.`;
+  app.innerHTML = `<div class="auth"><div class="authcard">
+    <div class="authtop">${ICON.cloche}<h1>${esc(M.name || 'Meal_cage')}</h1><p>Menu admin</p></div>
+    <div class="authbody">
+      <p class="note">${msg}</p>
+      <p class="err" id="aerr" role="alert">${esc(authErr)}</p>
+      ${listed ? `<button class="btn pri" data-a="verified">I've verified my email</button>
+      <button class="btn ghost" data-a="sendverify">Send the email again</button>` : ''}
+      <button class="btn ghost" data-a="logout">Sign out</button>
+    </div></div>
+    <p class="authfoot"><a href="./">← Back to the website</a></p></div>`;
 }
 
 document.addEventListener('click', e => {
@@ -556,6 +576,8 @@ document.addEventListener('click', e => {
   if (a === 'google') { authErr = ''; const el = document.getElementById('aerr'); if (el) el.textContent = ''; fb.signInGoogle().catch(authFail); return; }
   if (a === 'reset') { const em = document.getElementById('ae').value.trim(); if (!em) { authErr = 'Type your email first, then tap Forgot password.'; authFail({ code: '' }); document.getElementById('aerr').textContent = authErr; return; }
     fb.resetPassword(em).then(() => toast('Password reset email sent.'), () => toast('Couldn’t send the reset email.', true)); return; }
+  if (a === 'sendverify') { fb.sendVerify().then(() => toast('Verification email sent.'), () => toast('Couldn’t send it. Wait a minute and try again.', true)); return; }
+  if (a === 'verified') { fb.refreshUser().then(u => { user = u; if (!fb.isAdmin(u)) toast('Not verified yet. Tap the link in the email first.', true); render(); }, () => toast('Couldn’t check. Try again.', true)); return; }
   if (a === 'pop') { popOpen = !popOpen; shell(); return; }
   if (a === 'logout') { if (dirty() && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Discard changes and sign out'; t.classList.add('sure'); return; } popOpen = false; M = JSON.parse(saved); fb.signOut(); return; }
   if (a === 'reorder') { reorder = reorder === ci ? null : ci; moved = null; closed.delete(ci); shell(); const h = document.querySelector(`[data-a="reorder"][data-c="${ci}"]`); h && h.focus(); return; }
@@ -690,7 +712,14 @@ withFB(async api => {
     } else seeded = false;
     state = 'ready';
   } catch (e) { state = 'error'; render(); return; }
-  api.onUser(u => { user = u; popOpen = false; render(); });
+  api.onUser(u => {
+    user = u; popOpen = false;
+    // A new email+password owner account isn't verified yet: send the email once, automatically.
+    if (u && !u.emailVerified && api.isAdmin({ ...u, emailVerified: true }) && !sessionStorage.mcVerifySent) {
+      sessionStorage.mcVerifySent = 1; api.sendVerify().catch(() => {});
+    }
+    render();
+  });
 });
 render();
 }

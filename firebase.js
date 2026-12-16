@@ -1,6 +1,10 @@
 // Connects the Meal_cage site to Firebase (Firestore for the menu and photos, Auth for the admin login).
 import { firebaseConfig } from './firebase-config.js';
 
+// Keep this list the same as isAdmin() in firestore.rules (lower case).
+// It only decides what the admin page shows; the rules are what actually protect the menu.
+export const ADMIN_EMAILS = ['prozalchatterjee34@gmail.com'];
+
 const BASE = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const configured = !!(firebaseConfig && firebaseConfig.apiKey && !String(firebaseConfig.apiKey).startsWith('PASTE'));
 const api = { configured };
@@ -37,6 +41,10 @@ if (configured) {
     api.signOut = () => authMod.signOut(auth);
     api.resetPassword = email => authMod.sendPasswordResetEmail(auth, email);
     api.onUser = cb => authMod.onAuthStateChanged(auth, cb);
+    api.isAdmin = u => !!(u && u.email && u.emailVerified && ADMIN_EMAILS.includes(u.email.toLowerCase()));
+    api.sendVerify = () => authMod.sendEmailVerification(auth.currentUser);
+    // After the owner taps the link in the verification email, refresh the account and its token.
+    api.refreshUser = async () => { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); return auth.currentUser; };
   } catch (e) {
     console.error('Firebase failed to load', e);
     api.configured = true;

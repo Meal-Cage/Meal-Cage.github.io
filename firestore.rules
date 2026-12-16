@@ -3,9 +3,12 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Only these sign-in emails can change the menu (write them in lower case).
+    // email_verified stops anyone from making an email+password account with the
+    // owner's address and getting in before the owner does. Google sign-in is always verified.
     function isAdmin() {
       return request.auth != null
         && request.auth.token.email != null
+        && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in ['prozalchatterjee34@gmail.com'];
     }
 
@@ -13,6 +16,7 @@ service cloud.firestore {
     match /site/menu {
       allow read: if true;
       allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['json', 'updatedAt', 'updatedBy'])
         && request.resource.data.json is string
         && request.resource.data.json.size() < 900000;
     }
@@ -21,6 +25,7 @@ service cloud.firestore {
     match /images/{imageId} {
       allow read: if true;
       allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data', 'at'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000;
       allow delete: if isAdmin();
